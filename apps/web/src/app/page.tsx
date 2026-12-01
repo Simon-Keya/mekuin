@@ -1,31 +1,231 @@
 import Link from "next/link";
+
 const modules = [
-  ["Point of Sale", "Fast service across walk-in, table and tab orders", "01"],
-  ["Stock control", "Inventory, recipes, counts and reconciliation", "02"],
-  ["Procurement", "Suppliers, purchase orders and receiving", "03"],
-  ["Cash & insight", "Shifts, expenses, reports and audit trails", "04"],
+  {
+    num: "01",
+    title: "Point of Sale",
+    desc: "Walk-in, table and tab orders with offline resilience. Fast product selection, clear cart hierarchy and reliable checkout.",
+  },
+  {
+    num: "02",
+    title: "Stock & recipes",
+    desc: "Recipe-backed inventory that deducts on sale. Live visibility of levels, low-stock alerts and stock-taking workflows.",
+  },
+  {
+    num: "03",
+    title: "Procurement",
+    desc: "Suppliers, purchase orders, receiving and payables in one flow. Three-way matching and clear cost control.",
+  },
+  {
+    num: "04",
+    title: "Cash & insight",
+    desc: "Shifts, expenses, reports and full audit trails. Know what you sold, what you stock and where the money went.",
+  },
 ];
+
+const capabilities = [
+  { title: "Multi-branch control", body: "Operate multiple locations under one organisation with branch-scoped access and shared visibility where needed." },
+  { title: "Role-based access", body: "Owners, managers and staff see only what their permissions allow. No accidental exposure of sensitive actions." },
+  { title: "Offline-first POS", body: "Continue taking orders when the network drops. Drafts sync when connectivity returns with clear status and recovery." },
+  { title: "Recipe costing", body: "Link products to recipes so stock moves automatically on sale and you understand true cost of goods." },
+  { title: "Supplier payables", body: "Track invoices, approvals and payments against purchase orders and receipts." },
+  { title: "Operational audit", body: "Every critical action is recorded. Trace who did what and when across sales, stock and cash." },
+];
+
 export default function Home() {
-  return <main className="min-h-screen">
-    <header className="flex items-center justify-between border-b border-[#e9e5df] bg-white px-8 py-5">
-      <div><div className="text-xl font-black tracking-tight">MEKU<span className="text-[#d9912e]">-In</span></div><div className="text-[10px] tracking-[.22em] text-stone-500">BY MEKU SOLUTIONS</div></div>
-      <Link href="/login" className="rounded-md bg-[#171717] px-5 py-2.5 text-sm font-semibold text-white">Sign in</Link>
-    </header>
-    <section className="mx-auto grid max-w-7xl gap-12 px-8 py-24 lg:grid-cols-[1.1fr_.9fr]">
-      <div className="self-center">
-        <p className="mb-5 text-xs font-bold uppercase tracking-[.25em] text-[#b77a22]">Operations platform for hospitality</p>
-        <h1 className="max-w-3xl text-5xl font-semibold leading-[1.06] tracking-tight md:text-7xl">Know what you sell. Know what you stock. Know your numbers.</h1>
-        <p className="mt-7 max-w-xl text-lg leading-8 text-stone-600">MEKU-In brings point of sale, recipe-based stock control, procurement and cash operations into one workspace for bars, lounges and nightclubs.</p>
-        <div className="mt-9 flex gap-3"><Link href="/login" className="rounded-md bg-[#e9a23b] px-6 py-3 font-semibold text-[#171717]">Open workspace</Link><a href="#platform" className="rounded-md border border-stone-300 bg-white px-6 py-3 font-semibold">Explore platform</a></div>
-      </div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xl shadow-stone-200/50">
-        <div className="flex items-center justify-between border-b border-stone-100 pb-4"><span className="font-semibold">Operations overview</span><span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">Preview</span></div>
-        <div className="grid grid-cols-2 gap-3 py-5">{[["Today's sales","KES 184,650"],["Orders","112"],["Low stock","07"],["Open shift","02"]].map(([a,b])=><div key={a} className="rounded-xl bg-stone-50 p-4"><p className="text-xs text-stone-500">{a}</p><p className="mt-2 text-2xl font-semibold">{b}</p></div>)}</div>
-        <div className="rounded-xl bg-[#171717] p-5 text-white"><p className="text-xs text-stone-400">CONTROL YOUR OPERATION</p><div className="mt-3 h-2 overflow-hidden rounded bg-stone-700"><div className="h-full w-[72%] rounded bg-[#e9a23b]"/></div><div className="mt-2 flex justify-between text-xs text-stone-400"><span>Stock visibility</span><span>72%</span></div></div>
-        <p className="mt-3 text-xs text-stone-400">Illustrative product preview — not live business data.</p>
-      </div>
-    </section>
-    <section id="platform" className="border-y border-stone-200 bg-white px-8 py-16"><div className="mx-auto max-w-7xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-stone-500">One connected operation</p><div className="mt-8 grid gap-4 md:grid-cols-4">{modules.map(([name,desc,n])=><article key={n} className="border-t-2 border-[#e9a23b] pt-5"><p className="text-xs text-stone-400">{n}</p><h2 className="mt-4 text-lg font-semibold">{name}</h2><p className="mt-2 text-sm leading-6 text-stone-500">{desc}</p></article>)}</div></div></section>
-    <footer className="px-8 py-8 text-center text-xs text-stone-500">MEKU-In · A MEKU SOLUTIONS product</footer>
-  </main>;
+  return (
+    <main className="min-h-screen bg-[var(--bg-paper)]">
+      {/* Navigation */}
+      <header className="landing-nav">
+        <div className="meku-container flex h-16 items-center justify-between">
+          <Link href="/" className="flex items-baseline gap-1.5">
+            <span className="text-xl font-bold tracking-tight text-[var(--brand-ink)]">
+              MEKU<span className="text-[var(--brand-amber)]">-In</span>
+            </span>
+            <span className="hidden text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--text-muted)] sm:inline">
+              by MEKU SOLUTIONS
+            </span>
+          </Link>
+          <nav className="flex items-center gap-2 sm:gap-3">
+            <a href="#platform" className="btn btn-ghost btn-sm hidden sm:inline-flex">
+              Platform
+            </a>
+            <a href="#capabilities" className="btn btn-ghost btn-sm hidden md:inline-flex">
+              Capabilities
+            </a>
+            <Link href="/login" className="btn btn-secondary btn-sm">
+              Sign in
+            </Link>
+            <Link href="/register" className="btn btn-primary btn-sm">
+              Get started
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="meku-container grid gap-12 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-24">
+        <div className="flex flex-col justify-center">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.22em] text-[var(--brand-amber-muted)]">
+            Hospitality operations platform
+          </p>
+          <h1 className="max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.25rem]">
+            Know what you sell.
+            <br />
+            Know what you stock.
+            <br />
+            Know your numbers.
+          </h1>
+          <p className="mt-6 max-w-xl text-base leading-7 text-[var(--text-secondary)] sm:text-lg sm:leading-8">
+            MEKU-In brings point of sale, recipe-based stock control, procurement and cash operations into one workspace built for bars, lounges and nightclubs.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/login" className="btn btn-accent btn-lg">
+              Open workspace
+            </Link>
+            <a href="#platform" className="btn btn-secondary btn-lg">
+              Explore platform
+            </a>
+          </div>
+          <p className="mt-6 text-sm text-[var(--text-muted)]">
+            Built for Kenyan hospitality operators who need control, not complexity.
+          </p>
+        </div>
+
+        {/* Product preview card */}
+        <div className="relative">
+          <div className="card card-elevated overflow-hidden p-0">
+            <div className="flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-subtle)] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--brand-amber)]" />
+                <span className="text-sm font-semibold text-[var(--text-primary)]">Operations overview</span>
+              </div>
+              <span className="badge badge-amber">Illustrative</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 p-5">
+              {[
+                ["Today's sales", "KES —"],
+                ["Orders", "—"],
+                ["Low stock", "—"],
+                ["Open shifts", "—"],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-[var(--bg-muted)] p-4">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">{label}</p>
+                  <p className="mt-2 text-xl font-semibold tabular-nums tracking-tight text-[var(--text-primary)]">
+                    {value}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="mx-5 mb-5 rounded-xl bg-[var(--brand-ink)] p-5 text-white">
+              <p className="text-[11px] font-medium uppercase tracking-[0.15em] text-stone-400">
+                Control your operation
+              </p>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-700">
+                <div className="h-full w-[68%] rounded-full bg-[var(--brand-amber)]" />
+              </div>
+              <div className="mt-2 flex justify-between text-xs text-stone-400">
+                <span>Stock visibility</span>
+                <span>Live in workspace</span>
+              </div>
+            </div>
+            <p className="border-t border-[var(--border-default)] px-5 py-3 text-center text-xs text-[var(--text-muted)]">
+              Preview only — figures appear when you sign in to your workspace
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Platform modules */}
+      <section id="platform" className="border-y border-[var(--border-default)] bg-white">
+        <div className="meku-container py-16 lg:py-20">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+              One connected operation
+            </p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+              Everything your floor and back office need
+            </h2>
+            <p className="mt-3 text-[var(--text-secondary)]">
+              From the bar to the stock room and the supplier ledger — designed as one system, not four disconnected tools.
+            </p>
+          </div>
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {modules.map((m) => (
+              <article
+                key={m.num}
+                className="group border-t-2 border-[var(--brand-amber)] pt-5 transition-colors"
+              >
+                <p className="text-xs font-medium text-[var(--text-muted)]">{m.num}</p>
+                <h3 className="mt-3 text-lg font-semibold text-[var(--text-primary)]">{m.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{m.desc}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Capabilities */}
+      <section id="capabilities" className="meku-container py-16 lg:py-20">
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+            Built for real operations
+          </p>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            Clarity where it matters
+          </h2>
+        </div>
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {capabilities.map((c) => (
+            <div key={c.title} className="card p-6">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">{c.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{c.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="border-t border-[var(--border-default)] bg-[var(--brand-ink)]">
+        <div className="meku-container flex flex-col items-start justify-between gap-8 py-14 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">
+              Ready to take control of your operation?
+            </h2>
+            <p className="mt-2 max-w-lg text-stone-400">
+              Sign in to your workspace or create a new organisation. Your data stays isolated and permissioned.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/register" className="btn btn-accent btn-lg">
+              Create workspace
+            </Link>
+            <Link href="/login" className="btn btn-secondary btn-lg border-stone-600 bg-transparent text-white hover:bg-stone-800">
+              Sign in
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-[var(--border-default)] bg-white">
+        <div className="meku-container flex flex-col items-center justify-between gap-4 py-8 sm:flex-row">
+          <div className="flex items-baseline gap-2">
+            <span className="font-bold tracking-tight">
+              MEKU<span className="text-[var(--brand-amber)]">-In</span>
+            </span>
+            <span className="text-xs text-[var(--text-muted)]">A MEKU SOLUTIONS product</span>
+          </div>
+          <div className="flex gap-6 text-sm text-[var(--text-muted)]">
+            <Link href="/login" className="hover:text-[var(--text-primary)]">
+              Sign in
+            </Link>
+            <Link href="/register" className="hover:text-[var(--text-primary)]">
+              Register
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </main>
+  );
 }

@@ -1,6 +1,177 @@
 "use client";
-import {useCallback,useEffect,useState,FormEvent} from "react";
-const API=process.env.NEXT_PUBLIC_API_BASE_URL??"http://localhost:8080";type Branch={id:string;name:string;phone:string|null;is_active:boolean};const f="w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm";
-async function req<T>(p:string,i?:RequestInit):Promise<T>{const r=await fetch(API+p,{...i,credentials:"include",headers:{"Content-Type":"application/json",...(i?.headers??{})}});const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error??`HTTP ${r.status}`);return b as T;}
-export default function BranchesPage(){const [rows,setRows]=useState<Branch[]>([]),[name,setName]=useState(""),[phone,setPhone]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");const load=useCallback(async()=>{try{setRows(await req<Branch[]>("/api/v1/branches/"));}catch(e){setError(e instanceof Error?e.message:"Unable to load branches");}},[]);useEffect(()=>{void load();},[load]);async function create(e:FormEvent){e.preventDefault();setError("");try{await req("/api/v1/branches/",{method:"POST",body:JSON.stringify({name,phone})});setName("");setPhone("");setNotice("Branch created.");await load();}catch(e){setError(e instanceof Error?e.message:"Branch creation failed");}}async function update(b:Branch){try{await req(`/api/v1/branches/${b.id}`,{method:"PUT",body:JSON.stringify({name:b.name,phone:b.phone??"",is_active:!b.is_active})});setNotice(b.is_active?"Branch deactivated. Historical records are retained.":"Branch activated.");await load();}catch(e){setError(e instanceof Error?e.message:"Branch update failed");}}
-return <main className="min-h-screen bg-stone-50 p-5 sm:p-8"><div className="mx-auto max-w-4xl"><a href="/app" className="text-sm text-amber-800">← Workspace</a><h1 className="mt-5 text-3xl font-semibold">Branch management</h1><p className="mt-2 text-sm text-stone-500">Create outlets and control whether they can receive new staff assignments. Deactivation preserves historical records.</p>{error&&<p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}{notice&&<p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}<section className="mt-6 rounded-2xl border bg-white p-5"><h2 className="font-semibold">Add branch</h2><form onSubmit={create} className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">Branch name<input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={`${f} mt-1`}/></label><label className="text-xs font-semibold">Phone (optional)<input maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)} className={`${f} mt-1`}/></label><button className="rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2">Create branch</button></form></section><section className="mt-6 overflow-hidden rounded-2xl border bg-white"><div className="border-b p-4 font-semibold">Business branches</div>{rows.map(b=><article key={b.id} className="flex flex-wrap items-center justify-between gap-3 border-b p-4 last:border-0"><div><b>{b.name}</b><p className="text-xs text-stone-500">{b.phone||"No phone"} · {b.is_active?"Active":"Inactive"}</p></div><button onClick={()=>void update(b)} className="rounded-lg border px-3 py-2 text-xs">{b.is_active?"Deactivate":"Reactivate"}</button></article>)}{!rows.length&&<p className="p-6 text-sm text-stone-500">No branches found.</p>}</section><p className="mt-4 text-xs text-stone-500">Branch deletion is intentionally unavailable. Existing sales, stock movements, audit entries and other historical records must remain attributable to their original branch.</p></div></main>}
+import { useCallback, useEffect, useState, FormEvent } from "react";
+import { AppShell } from "../../components/AppShell";
+import {
+  Button,
+  Input,
+  StatusBadge,
+  ConfirmDialog,
+  EmptyState,
+  useToast,
+} from "../../components/ui";
+
+const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+
+type Branch = { id: string; name: string; phone: string | null; is_active: boolean };
+
+async function req<T>(p: string, i?: RequestInit): Promise<T> {
+  const r = await fetch(API + p, {
+    ...i,
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...(i?.headers ?? {}) },
+  });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(b.error ?? `HTTP ${r.status}`);
+  return b as T;
+}
+
+export default function BranchesPage() {
+  const toast = useToast();
+  const [rows, setRows] = useState<Branch[]>([]);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState<Branch | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setRows(await req<Branch[]>("/api/v1/branches/"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load branches");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      await req("/api/v1/branches/", { method: "POST", body: JSON.stringify({ name, phone }) });
+      setName("");
+      setPhone("");
+      toast.success("Branch created.");
+      await load();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Branch creation failed";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmToggle() {
+    if (!pending) return;
+    setBusy(true);
+    try {
+      await req(`/api/v1/branches/${pending.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: pending.name,
+          phone: pending.phone ?? "",
+          is_active: !pending.is_active,
+        }),
+      });
+      toast.success(
+        pending.is_active
+          ? "Branch deactivated. Historical records are retained."
+          : "Branch activated."
+      );
+      setPending(null);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Branch update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AppShell title="Branch management" subtitle="Create outlets and control staff assignment eligibility">
+      <div className="mx-auto max-w-4xl space-y-6">
+        {error && (
+          <p role="alert" className="rounded-lg border border-[var(--error-border)] bg-[var(--error-bg)] px-4 py-3 text-sm text-[var(--error)]">
+            {error}
+          </p>
+        )}
+
+        <section className="card p-5">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">Add branch</h2>
+          <form onSubmit={create} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Branch name"
+              required
+              minLength={2}
+              maxLength={120}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Input
+              label="Phone (optional)"
+              maxLength={40}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            <Button type="submit" loading={busy} className="sm:col-span-2">
+              Create branch
+            </Button>
+          </form>
+        </section>
+
+        <section className="card overflow-hidden">
+          <div className="border-b border-[var(--border-default)] px-5 py-4">
+            <h2 className="font-semibold text-[var(--text-primary)]">Business branches</h2>
+          </div>
+          {rows.map((b) => (
+            <article
+              key={b.id}
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4 last:border-0"
+            >
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">{b.name}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span>{b.phone || "No phone"}</span>
+                  <StatusBadge status={b.is_active ? "active" : "inactive"} />
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => setPending(b)}>
+                {b.is_active ? "Deactivate" : "Reactivate"}
+              </Button>
+            </article>
+          ))}
+          {!rows.length && (
+            <EmptyState
+              title="No branches found"
+              description="Create your first branch above to start assigning staff and stock."
+            />
+          )}
+        </section>
+
+        <p className="text-xs text-[var(--text-muted)]">
+          Branch deletion is intentionally unavailable. Existing sales, stock movements, audit
+          entries and other historical records must remain attributable to their original branch.
+        </p>
+      </div>
+
+      <ConfirmDialog
+        open={!!pending}
+        onClose={() => setPending(null)}
+        onConfirm={() => void confirmToggle()}
+        title={pending?.is_active ? "Deactivate branch?" : "Reactivate branch?"}
+        description={
+          pending?.is_active
+            ? `${pending?.name} will no longer accept new staff assignments. Historical records are retained.`
+            : `${pending?.name} will become available for operations again.`
+        }
+        confirmLabel={pending?.is_active ? "Deactivate" : "Reactivate"}
+        danger={!!pending?.is_active}
+        busy={busy}
+      />
+    </AppShell>
+  );
+}
