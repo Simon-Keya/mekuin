@@ -1,10 +1,42 @@
+# Dependencies & build
 node_modules/
 .next/
 out/
 dist/
+coverage/
+*.tsbuildinfo
+
+# Environment & secrets
 .env
 .env.*
 !.env.example
-coverage/
+!.env.sample
+*.pem
+*.key
+id_rsa*
+*.p12
+*.pfx
+
+# Logs & OS
 *.log
+npm-debug.log*
 .DS_Store
+Thumbs.db
+
+# IDE (machine-specific)
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+
+# Go
+*.exe
+*.test
+*.out
+bin/
+/services/api/api
+/services/api/api.exe
+
+# Misc
+tmp/
+.temp/

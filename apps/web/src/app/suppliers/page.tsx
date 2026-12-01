@@ -1,6 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState, FormEvent } from "react";
+
+import { useCallback, useEffect, useMemo, useState, FormEvent } from "react";
 import { AppShell } from "../../components/AppShell";
+import { DataTable, type Column } from "../../components/ui/DataTable";
+import { FilterBar } from "../../components/ui/FilterBar";
+import { Badge, StatusBadge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
 
 const A = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
@@ -22,13 +27,13 @@ async function req<T>(p: string, i?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(i?.headers ?? {}) },
   });
   const b = await r.json().catch(() => ({}));
-  if (!r.ok) throw Error(b.error ?? `HTTP ${r.status}`);
+  if (!r.ok) throw Error((b as { error?: string }).error ?? `HTTP ${r.status}`);
   return b as T;
 }
 
 export default function Page() {
-  const [rows, Sr] = useState<S[]>([]);
-  const [draft, Sd] = useState({
+  const [rows, setRows] = useState<S[]>([]);
+  const [draft, setDraft] = useState({
     name: "",
     contact_name: "",
     phone: "",
@@ -36,14 +41,20 @@ export default function Page() {
     address: "",
     notes: "",
   });
-  const [edit, Se] = useState<string | null>(null);
-  const [err, Serr] = useState("");
+  const [edit, setEdit] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
-      Sr(await req<S[]>("/api/v1/catalog/suppliers?limit=100"));
+      setRows(await req<S[]>("/api/v1/catalog/suppliers?limit=100"));
     } catch (e) {
-      Serr(e instanceof Error ? e.message : "Load failed");
+      setErr(e instanceof Error ? e.message : "Load failed");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -53,17 +64,17 @@ export default function Page() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    Serr("");
+    setErr("");
     try {
       await req(edit ? `/api/v1/catalog/suppliers/${edit}` : "/api/v1/catalog/suppliers", {
         method: edit ? "PATCH" : "POST",
         body: JSON.stringify(draft),
       });
-      Sd({ name: "", contact_name: "", phone: "", email: "", address: "", notes: "" });
-      Se(null);
+      setDraft({ name: "", contact_name: "", phone: "", email: "", address: "", notes: "" });
+      setEdit(null);
       await load();
     } catch (e) {
-      Serr(e instanceof Error ? e.message : "Save failed");
+      setErr(e instanceof Error ? e.message : "Save failed");
     }
   }
 
@@ -73,7 +84,7 @@ export default function Page() {
       await req(`/api/v1/catalog/suppliers/${id}/deactivate`, { method: "POST", body: "{}" });
       await load();
     } catch (e) {
-      Serr(e instanceof Error ? e.message : "Action failed");
+      setErr(e instanceof Error ? e.message : "Action failed");
     }
   }
 
@@ -86,107 +97,164 @@ export default function Page() {
     ["Notes", "notes"],
   ];
 
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((s) => {
+      if (statusFilter === "active" && !s.is_active) return false;
+      if (statusFilter === "inactive" && s.is_active) return false;
+      if (!q) return true;
+      return [s.name, s.contact_name, s.phone, s.email, s.address, s.notes]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [rows, search, statusFilter]);
+
+  const columns: Column<S>[] = [
+    {
+      key: "name",
+      header: "Supplier",
+      render: (s) => (
+        <div>
+          <p className="font-medium text-[var(--text-primary)]">{s.name}</p>
+          {s.notes ? <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-muted)]">{s.notes}</p> : null}
+        </div>
+      ),
+    },
+    {
+      key: "contact",
+      header: "Contact",
+      render: (s) => (
+        <div className="text-sm text-[var(--text-secondary)]">
+          <p>{s.contact_name || "—"}</p>
+          <p className="text-xs text-[var(--text-muted)]">
+            {s.phone || "—"} · {s.email || "—"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "address",
+      header: "Address",
+      render: (s) => <span className="text-sm text-[var(--text-muted)]">{s.address || "—"}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (s) => <StatusBadge status={s.is_active ? "active" : "inactive"} />,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (s) => (
+        <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setEdit(s.id);
+              setDraft({
+                name: s.name,
+                contact_name: s.contact_name ?? "",
+                phone: s.phone ?? "",
+                email: s.email ?? "",
+                address: s.address ?? "",
+                notes: s.notes ?? "",
+              });
+            }}
+          >
+            Edit
+          </Button>
+          {s.is_active && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-[var(--error)]"
+              onClick={() => void deactivate(s.id)}
+            >
+              Deactivate
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <AppShell title="Suppliers" subtitle="Maintain supplier contacts for purchasing and accounts payable">
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="space-y-6">
         {err && (
-          <p role="alert" className="rounded-lg border border-[var(--error-border)] bg-[var(--error-bg)] px-4 py-3 text-sm text-[var(--error)]">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {err}
           </p>
         )}
 
         <section className="card p-5">
-          <h2 className="text-base font-semibold">{edit ? "Update supplier" : "Add supplier"}</h2>
-          <form onSubmit={save} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">{edit ? "Edit supplier" : "Add supplier"}</h2>
+            {edit && <Badge tone="warning">Editing</Badge>}
+          </div>
+          <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
             {fields.map(([label, key]) => (
-              <div key={key} className={key === "notes" || key === "address" ? "sm:col-span-2" : ""}>
-                <label className="label" htmlFor={key}>{label}</label>
+              <label key={key} className="block text-xs font-semibold text-[var(--text-secondary)]">
+                {label}
                 <input
-                  id={key}
-                  className="field"
-                  value={draft[key]}
-                  onChange={(e) => Sd((x) => ({ ...x, [key]: e.target.value }))}
                   required={key === "name"}
+                  value={draft[key]}
+                  onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+                  className="field mt-1.5"
                 />
-              </div>
+              </label>
             ))}
-            <div className="flex gap-2 sm:col-span-2">
-              <button type="submit" className="btn btn-primary">
-                {edit ? "Save changes" : "Create supplier"}
-              </button>
+            <div className="flex flex-wrap gap-2 sm:col-span-2">
+              <Button type="submit">{edit ? "Save changes" : "Create supplier"}</Button>
               {edit && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => {
-                    Se(null);
-                    Sd({ name: "", contact_name: "", phone: "", email: "", address: "", notes: "" });
+                    setEdit(null);
+                    setDraft({ name: "", contact_name: "", phone: "", email: "", address: "", notes: "" });
                   }}
-                  className="btn btn-secondary"
                 >
                   Cancel
-                </button>
+                </Button>
               )}
             </div>
           </form>
         </section>
 
-        <section className="card overflow-hidden">
-          <div className="border-b border-[var(--border-default)] px-5 py-4">
-            <h2 className="font-semibold">Supplier directory</h2>
-          </div>
-          <div className="divide-y divide-[var(--border-subtle)]">
-            {rows.map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <div>
-                  <p className="font-medium text-[var(--text-primary)]">{s.name}</p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    {s.contact_name || "No contact"} · {s.phone || "No phone"} · {s.email || "No email"}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {s.address || "No address"} ·{" "}
-                    <span className={s.is_active ? "text-[var(--success)]" : ""}>
-                      {s.is_active ? "Active" : "Inactive"}
-                    </span>
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      Se(s.id);
-                      Sd({
-                        name: s.name,
-                        contact_name: s.contact_name ?? "",
-                        phone: s.phone ?? "",
-                        email: s.email ?? "",
-                        address: s.address ?? "",
-                        notes: s.notes ?? "",
-                      });
-                    }}
-                    className="btn btn-secondary btn-sm"
-                  >
-                    Edit
-                  </button>
-                  {s.is_active && (
-                    <button
-                      type="button"
-                      onClick={() => void deactivate(s.id)}
-                      className="btn btn-ghost btn-sm text-[var(--error)]"
-                    >
-                      Deactivate
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {!rows.length && (
-              <div className="empty-state">
-                <h3>No suppliers added</h3>
-                <p>Create your first supplier above.</p>
-              </div>
-            )}
-          </div>
-        </section>
+        <FilterBar
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search suppliers…"
+          filters={
+            <select
+              className="field !mt-0 !w-auto min-w-[8rem]"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+              aria-label="Status filter"
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          }
+        />
+
+        <DataTable
+          columns={columns}
+          rows={visible}
+          rowKey={(s) => s.id}
+          loading={loading}
+          emptyTitle="No suppliers found"
+          emptyDescription={
+            search || statusFilter !== "all" ? "Try adjusting search or filters." : "Create your first supplier above."
+          }
+          minWidth={720}
+        />
       </div>
     </AppShell>
   );
