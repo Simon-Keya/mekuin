@@ -1,9 +1,9 @@
 "use client";
-import { DataTable, type Column } from "../../components/ui/DataTable";
+import { DataTable } from "../../components/ui/DataTable";
 import { FilterBar } from "../../components/ui/FilterBar";
 import { Badge } from "../../components/ui/Badge";
 import { AppShell } from "../../components/AppShell";
-import { FormEvent,useCallback,useEffect,useMemo,useState } from "react";
+import { FormEvent,useCallback,useEffect,useState } from "react";
 import { RefreshCw,AlertTriangle } from "lucide-react";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"http://localhost:8080";
 type Balance={product_id:string;name:string;sku?:string;base_unit_id:string;reorder_level:string;on_hand:string;average_unit_cost_minor:string;inventory_value_minor:string};

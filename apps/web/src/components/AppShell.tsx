@@ -17,9 +17,7 @@ import {
   Shield,
   Menu,
   X,
-  LogOut,
-  ChevronRight,
-} from "lucide-react";
+  ChevronRight } from "lucide-react";
 
 type NavItem = {
   href: string;
@@ -54,7 +52,7 @@ type Props = {
   role?: string;
 };
 
-export function AppShell({ children, title, subtitle, actions, permissions, role }: Props) {
+export function AppShell({ children, title, subtitle, actions, permissions }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
