@@ -31,11 +31,34 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not create workspace");
-      window.location.href = `/verify-email?email=${encodeURIComponent(form.email)}`;
+      let data: { error?: string; status?: string; email_delivery?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        /* non-JSON body */
+      }
+      // Account is created on 201 even when email delivery is unavailable.
+      if (res.ok || data.error === "account_created_email_delivery_unavailable") {
+        const q = new URLSearchParams({ email: form.email });
+        if (data.email_delivery === "delivery_unavailable" || data.error === "account_created_email_delivery_unavailable") {
+          q.set("email_delivery", "unavailable");
+        }
+        window.location.href = `/verify-email?${q.toString()}`;
+        return;
+      }
+      if (res.status === 0 || res.type === "opaque") {
+        throw new Error("network_error_check_api_url_and_cors");
+      }
+      throw new Error(data.error ?? `Could not create workspace (HTTP ${res.status})`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to register");
+      const msg = err instanceof Error ? err.message : "Unable to register";
+      if (msg === "Failed to fetch" || msg.includes("NetworkError") || msg.includes("network_error")) {
+        setError(
+          `Cannot reach API at ${API}. On Render, rebuild the web service with NEXT_PUBLIC_API_BASE_URL=https://mekuin-api.onrender.com and set API WEB_ORIGIN=https://mekuin.onrender.com.`
+        );
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }

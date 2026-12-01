@@ -394,11 +394,21 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, 500, map[string]string{"error": "could_not_commit_workspace"})
 		return
 	}
+	// Workspace is durable after commit. Email is best-effort: do not surface a hard
+	// failure that makes operators think registration rolled back.
+	emailStatus := "queued"
 	if err = s.issueEmailCode(uid, in.Email, "verify_email", "Verify your MEKU-In email", "Your MEKU-In verification code is %s. It expires in 15 minutes."); err != nil {
-		jsonOut(w, 503, map[string]string{"error": "account_created_email_delivery_unavailable", "next": "request_a_verification_code_after_email_is_configured"})
-		return
+		s.log.Warn("registration email delivery unavailable", "email", in.Email, "error", err)
+		emailStatus = "delivery_unavailable"
 	}
-	jsonOut(w, 201, map[string]any{"user": map[string]string{"id": uid, "full_name": in.FullName, "email": in.Email}, "business": map[string]string{"id": bid, "name": in.BusinessName}, "branch": map[string]string{"id": branchID, "name": in.BranchName}, "role": "owner", "status": "verification_required"})
+	jsonOut(w, 201, map[string]any{
+		"user":     map[string]string{"id": uid, "full_name": in.FullName, "email": in.Email},
+		"business": map[string]string{"id": bid, "name": in.BusinessName},
+		"branch":   map[string]string{"id": branchID, "name": in.BranchName},
+		"role":     "owner",
+		"status":   "verification_required",
+		"email_delivery": emailStatus,
+	})
 }
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	var in loginRequest

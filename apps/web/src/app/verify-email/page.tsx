@@ -12,7 +12,13 @@ export default function VerifyEmailPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setEmail(new URLSearchParams(window.location.search).get("email") ?? "");
+    const q = new URLSearchParams(window.location.search);
+    setEmail(q.get("email") ?? "");
+    if (q.get("email_delivery") === "unavailable") {
+      setMessage(
+        "Your workspace was created, but email delivery is not configured on the server yet. Configure SMTP (and JWT_SECRET ≥ 32 chars) on the API service, then use Resend code — or enable MEKUIN_LOG_EMAIL_CODES=true on staging to print codes in API logs."
+      );
+    }
   }, []);
 
   async function submit(e: FormEvent) {

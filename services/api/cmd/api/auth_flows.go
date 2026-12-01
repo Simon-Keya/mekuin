@@ -138,7 +138,18 @@ func (s *server) issueEmailCode(userID, email, purpose, subject, body string) er
 	if err != nil {
 		return err
 	}
-	return sendAuthEmail(email, subject, fmt.Sprintf(body, code))
+	msgBody := fmt.Sprintf(body, code)
+	if err = sendAuthEmail(email, subject, msgBody); err != nil {
+		// Staging/bootstrap: allow reading the code from API logs when explicitly enabled.
+		// Never enable MEKUIN_LOG_EMAIL_CODES in production.
+		if strings.EqualFold(strings.TrimSpace(os.Getenv("MEKUIN_LOG_EMAIL_CODES")), "true") {
+			s.log.Warn("email code logged because delivery failed and MEKUIN_LOG_EMAIL_CODES=true",
+				"purpose", purpose, "email", email, "code", code, "delivery_error", err)
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 func (s *server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	var in emailCodeRequest
